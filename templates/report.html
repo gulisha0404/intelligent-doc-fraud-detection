@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forensic Report #{{ record.id }} — {{ record.filename }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1a202c;
+      background: #f7fafc;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .report-sheet {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 32px;
+    }
+    .report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #1a365d;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .report-header h1 { margin: 0 0 4px; font-size: 22px; color: #1a365d; }
+    .muted { color: #4a5568; font-size: 13px; margin: 0; }
+    .print-btn {
+      background: #1a365d;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+    .stat-box span { display: block; font-size: 12px; color: #4a5568; }
+    .stat-box strong { font-size: 18px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-authentic { background: #c6f6d5; color: #22543d; }
+    .badge-suspicious { background: #fefcbf; color: #744210; }
+    .badge-high { background: #fed7d7; color: #822727; }
+    .images-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .images-row figure { margin: 0; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; }
+    .images-row figcaption { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #2d3748; }
+    .images-row img { width: 100%; height: auto; display: block; border-radius: 4px; }
+    h2 { font-size: 16px; margin: 24px 0 10px; color: #1a365d; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+    th { background: #edf2f7; }
+    .finding { border-left: 4px solid #cbd5e0; padding: 8px 12px; margin-bottom: 10px; background: #f8fafc; }
+    .finding.High { border-left-color: #e53e3e; }
+    .finding.Medium { border-left-color: #dd6b20; }
+    .finding.Low { border-left-color: #38a169; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .report-sheet { border: none; padding: 0; }
+      .print-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="report-sheet">
+    <div class="report-header">
+      <div>
+        <h1>Forensic Document Analysis Report</h1>
+        <p class="muted">Scan ID: #{{ record.id }} &bull; File: {{ record.filename }} &bull; Generated: {{ record.created_at }}</p>
+      </div>
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    <div class="summary-strip">
+      <div class="stat-box">
+        <span>Fraud Risk Score</span>
+        <strong>{{ report.risk_score }} / 100</strong>
+      </div>
+      <div class="stat-box">
+        <span>Verdict</span>
+        <strong>
+          <span class="badge {% if report.verdict == 'Authentic' %}badge-authentic{% elif report.verdict == 'Suspicious' %}badge-suspicious{% else %}badge-high{% endif %}">
+            {{ report.verdict }}
+          </span>
+        </strong>
+      </div>
+      <div class="stat-box">
+        <span>Document Type</span>
+        <strong>{{ report.detected_doc_type | upper }}</strong>
+      </div>
+      <div class="stat-box">
+        <span>ML Anomaly Score</span>
+        <strong>{{ report.ml_anomaly_score }} / 100</strong>
+      </div>
+    </div>
+
+    <div class="images-row">
+      <figure>
+        <figcaption>Original Document with Suspect Region Overlay</figcaption>
+        <img src="{{ report.images.annotated }}" alt="Annotated Document" />
+      </figure>
+      <figure>
+        <figcaption>Error Level Analysis (ELA) Heatmap</figcaption>
+        <img src="{{ report.images.ela }}" alt="ELA Heatmap" />
+      </figure>
+    </div>
+
+    <h2>Explainable Forensic Findings</h2>
+    {% for f in report.findings %}
+      <div class="finding {{ f.severity }}">
+        <strong>[{{ f.category }} &bull; {{ f.severity }}] {{ f.title }}</strong>
+        <p class="muted" style="margin-top:4px;">{{ f.description }}</p>
+      </div>
+    {% endfor %}
+
+    <h2>Cross-Field Verification Checks</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Check</th>
+          <th>Expected</th>
+          <th>Actual</th>
+          <th>Status</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in report.ocr.checks %}
+        <tr>
+          <td>{{ c.name }}</td>
+          <td>{{ c.expected }}</td>
+          <td>{{ c.actual }}</td>
+          <td><strong>{{ c.status }}</strong></td>
+          <td>{{ c.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>Image Forensics &amp; Metadata Metrics</h2>
+    <table>
+      <tbody>
+        <tr><th>ELA Mean / Std / Max</th><td>{{ report.image_forensics.ela_mean }} / {{ report.image_forensics.ela_std }} / {{ report.image_forensics.ela_max }}</td></tr>
+        <tr><th>High-Error Patch Score</th><td>{{ report.image_forensics.high_error_patch_score }} ({{ report.image_forensics.suspect_block_count }} suspect blocks)</td></tr>
+        <tr><th>Noise Anomaly Score</th><td>{{ report.image_forensics.noise_anomaly_score }} (Smoothed ratio: {{ report.image_forensics.smoothed_patch_ratio }})</td></tr>
+        <tr><th>Editing Software Detected</th><td>{{ report.metadata.software_detected | join(', ') if report.metadata.software_detected else 'None' }}</td></tr>
+        <tr><th>Timestamp Anomaly</th><td>{{ 'Yes' if report.metadata.timestamp_anomaly else 'No' }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

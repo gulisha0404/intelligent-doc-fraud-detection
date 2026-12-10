@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intelligent Document Fraud Detection System</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">DF</div>
+        <div>
+          <h1>Intelligent Document Fraud Detection System</h1>
+          <p class="subtitle">OCR Cross-Field Verification &bull; ELA &amp; Noise Forensics &bull; ML Anomaly Scoring</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <nav class="nav-tabs" role="tablist">
+          <button class="nav-tab active" data-tab="analyze" type="button">Analyze Document</button>
+          <button class="nav-tab" data-tab="history" type="button">Scan History</button>
+        </nav>
+        <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle Dark/Light Theme">
+          <span id="themeIcon">&#9788;</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ANALYZE TAB -->
+    <section id="tab-analyze" class="tab-panel active">
+      <div class="card upload-card">
+        <div class="upload-header">
+          <div>
+            <h2>Document Forensic Intake</h2>
+            <p class="muted">Upload a JPG, PNG, or PDF document to run pixel forensics, metadata inspection, OCR cross-field checks, and IsolationForest anomaly scoring.</p>
+          </div>
+          <div class="demo-controls">
+            <div class="demo-dropdown">
+              <button id="demoBtn" class="btn btn-secondary" type="button">
+                Load Demo Sample &#9662;
+              </button>
+              <div id="demoMenu" class="demo-menu hidden">
+                <button class="demo-option" data-sample="tampered" type="button">
+                  <strong>Tampered Invoice</strong>
+                  <span>Altered total + smoothed patch + Photoshop EXIF</span>
+                </button>
+                <button class="demo-option" data-sample="authentic" type="button">
+                  <strong>Genuine Invoice</strong>
+                  <span>Clean scan + valid GST arithmetic</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form id="analyzeForm" class="upload-grid">
+          <div id="dropZone" class="drop-zone" tabindex="0">
+            <input id="fileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" hidden />
+            <div class="drop-icon">&#128196;</div>
+            <p class="drop-title">Drag &amp; drop document here, or <span class="link-text">browse</span></p>
+            <p id="fileNameDisplay" class="drop-sub">Supports JPG, PNG, PDF (max 20 MB)</p>
+          </div>
+
+          <div class="controls-col">
+            <label class="field-label" for="docTypeSelect">Document Type</label>
+            <select id="docTypeSelect" name="doc_type" class="select-input">
+              <option value="auto" selected>Auto-Detect</option>
+              <option value="invoice">Invoice</option>
+              <option value="certificate">Certificate</option>
+              <option value="gov_id">Government ID (Aadhaar / PAN)</option>
+            </select>
+
+            <button id="analyzeBtn" class="btn btn-primary btn-lg" type="submit" disabled>
+              Run Forensic Analysis
+            </button>
+
+            <div id="loadingBanner" class="loading-banner hidden">
+              <span class="spinner"></span>
+              <span>Running ELA, Noise Variance, Metadata, OCR &amp; ML scoring...</span>
+            </div>
+            <div id="errorBanner" class="error-banner hidden"></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- RESULTS DASHBOARD -->
+      <div id="resultsDashboard" class="results-dashboard hidden">
+        <!-- Top Row: Gauge + KPIs + Report Download -->
+        <div class="summary-grid">
+          <div class="card gauge-card">
+            <div class="card-header-row">
+              <h3>Fraud Risk Score</h3>
+              <span id="verdictBadge" class="verdict-badge">--</span>
+            </div>
+            <div class="gauge-wrap">
+              <canvas id="riskGaugeChart"></canvas>
+              <div class="gauge-center">
+                <div id="riskScoreValue" class="gauge-score">0</div>
+                <div class="gauge-max">/ 100</div>
+              </div>
+            </div>
+            <div class="gauge-meta">
+              <span id="docMetaSummary" class="muted">--</span>
+            </div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="card-header-row">
+              <h3>Forensic Telemetry</h3>
+              <a id="downloadReportBtn" class="btn btn-secondary" href="#" target="_blank" rel="noopener">
+                &#128424; Download Forensic Report
+              </a>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">ELA Mean / Std</span>
+                <strong id="kpiEla" class="kpi-value">--</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">High-Error Patch Score</span>
+                <strong id="kpiPatch" class="kpi-value">--</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Noise Anomaly Score</span>
+                <strong id="kpiNoise" class="kpi-value">--</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">ML Anomaly (IForest)</span>
+                <strong id="kpiMl" class="kpi-value">--</strong>
+              </div>
+            </div>
+            <div id="ocrNoticeBanner" class="notice-banner hidden"></div>
+          </div>
+        </div>
+
+        <!-- Side-by-Side Visual Forensics Viewer -->
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h3>Side-by-Side Visual Forensics Viewer</h3>
+              <p class="muted">Original document with red suspect bounding boxes vs. Error Level Analysis (ELA) heatmap (brighter red/yellow = higher compression discrepancy).</p>
+            </div>
+          </div>
+          <div class="viewer-grid">
+            <figure class="viewer-pane">
+              <figcaption>Original + Suspect Region Overlay</figcaption>
+              <img id="annotatedImg" src="" alt="Annotated Document" class="forensic-img" />
+            </figure>
+            <figure class="viewer-pane">
+              <figcaption>ELA Compression Heatmap (Quality 90)</figcaption>
+              <img id="elaImg" src="" alt="ELA Heatmap" class="forensic-img" />
+            </figure>
+          </div>
+        </div>
+
+        <!-- Explainable Findings + OCR Verification -->
+        <div class="two-col-grid">
+          <div class="card">
+            <h3>Explainable Findings</h3>
+            <p class="muted">Anomalies grouped by Image Forensics, Metadata, Cross-Field Logic, and ML Anomaly Score.</p>
+            <div id="findingsContainer" class="findings-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Extracted OCR Fields &amp; Cross-Field Verification</h3>
+            <div id="extractedFieldsGrid" class="fields-grid"></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Verification Check</th>
+                    <th>Expected</th>
+                    <th>Actual</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="checksTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metadata & Raw OCR Inspector -->
+        <div class="card">
+          <details>
+            <summary class="details-summary">Raw EXIF / PDF Metadata &amp; Extracted OCR Text</summary>
+            <div class="two-col-grid" style="margin-top: 1rem;">
+              <div>
+                <h4>Extracted Metadata</h4>
+                <pre id="rawMetadataPre" class="code-box"></pre>
+              </div>
+              <div>
+                <h4>Extracted OCR Text</h4>
+                <pre id="rawOcrPre" class="code-box"></pre>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="tab-history" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2>Scan History</h2>
+            <p class="muted">Previous forensic scans stored in SQLite. Click View to inspect results or open the printable report.</p>
+          </div>
+          <button id="refreshHistoryBtn" class="btn btn-secondary" type="button">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Timestamp (UTC)</th>
+                <th>Filename</th>
+                <th>Type</th>
+                <th>Risk Score</th>
+                <th>Verdict</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="7" class="muted center-cell">No scans recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Image Zoom Modal -->
+  <div id="imgModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <button id="closeModalBtn" class="modal-close" type="button">&times;</button>
+      <img id="modalImg" src="" alt="Zoomed Forensic View" />
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables, secrets, and credentials
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*credentials*
+
+# Runtime-generated database, ML model cache, and user uploads/outputs
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+models/*.joblib
+models/*.pkl
+static/uploads/*
+static/outputs/*
+!static/uploads/.gitkeep
+!static/outputs/.gitkeep
+
+# Temporary & log files
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
