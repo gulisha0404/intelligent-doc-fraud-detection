@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up — Intelligent Document Fraud Detection System</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body class="auth-body">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">DF</div>
+        <div>
+          <h1>Intelligent Document Fraud Detection System</h1>
+          <p class="subtitle">OCR Cross-Field Verification &bull; ELA &amp; Noise Forensics &bull; ML Anomaly Scoring</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle Dark/Light Theme">
+          <span id="themeIcon">&#9788;</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="card auth-card">
+      <div class="auth-header">
+        <h2>Create your IntelliDoc account</h2>
+        <p class="muted">Start analyzing invoices, certificates, and government IDs with private scan history.</p>
+      </div>
+
+      {% if error %}
+      <div class="auth-alert auth-alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+      <div id="clientError" class="auth-alert auth-alert-error hidden" role="alert"></div>
+
+      <form id="signupForm" method="POST" action="/signup" class="auth-form" novalidate>
+        <div class="form-group">
+          <label class="field-label" for="nameInput">Full Name</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </span>
+            <input
+              id="nameInput"
+              name="full_name"
+              type="text"
+              class="text-input"
+              placeholder="Jane Doe"
+              value="{{ full_name or '' }}"
+              required
+              autocomplete="name"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="emailInput">Email Address</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </span>
+            <input
+              id="emailInput"
+              name="email"
+              type="email"
+              class="text-input"
+              placeholder="you@organization.com"
+              value="{{ email or '' }}"
+              required
+              autocomplete="email"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="passwordInput">Password (min. 6 characters)</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input
+              id="passwordInput"
+              name="password"
+              type="password"
+              class="text-input has-toggle"
+              placeholder="Create a password"
+              minlength="6"
+              required
+              autocomplete="new-password"
+            />
+            <button type="button" class="pw-toggle" data-target="passwordInput" aria-label="Show password">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="confirmInput">Confirm Password</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </span>
+            <input
+              id="confirmInput"
+              name="confirm_password"
+              type="password"
+              class="text-input has-toggle"
+              placeholder="Re-enter your password"
+              minlength="6"
+              required
+              autocomplete="new-password"
+            />
+            <button type="button" class="pw-toggle" data-target="confirmInput" aria-label="Show confirm password">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">Create Account</button>
+      </form>
+
+      <p class="auth-footer">
+        Already have an account? <a href="/login" class="link-text">Log in</a>
+      </p>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const htmlEl = document.documentElement;
+      const toggle = document.getElementById("themeToggle");
+      const icon = document.getElementById("themeIcon");
+      const label = document.getElementById("themeLabel");
+
+      function applyTheme(theme) {
+        htmlEl.setAttribute("data-theme", theme);
+        localStorage.setItem("df_theme", theme);
+        icon.innerHTML = theme === "dark" ? "&#9788;" : "&#9790;";
+        label.textContent = theme === "dark" ? "Light" : "Dark";
+      }
+      applyTheme(localStorage.getItem("df_theme") || "dark");
+      toggle.addEventListener("click", () => {
+        applyTheme(htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+
+      document.querySelectorAll(".pw-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const input = document.getElementById(btn.dataset.target);
+          const isPw = input.type === "password";
+          input.type = isPw ? "text" : "password";
+          btn.textContent = isPw ? "Hide" : "Show";
+        });
+      });
+
+      const nameInput = document.getElementById("nameInput");
+      const emailInput = document.getElementById("emailInput");
+      const pwInput = document.getElementById("passwordInput");
+      const confirmInput = document.getElementById("confirmInput");
+      const clientError = document.getElementById("clientError");
+
+      document.getElementById("signupForm").addEventListener("submit", (e) => {
+        const name = nameInput.value.trim();
+        const email = emailInput.value.trim();
+        const pw = pwInput.value;
+        const cpw = confirmInput.value;
+
+        if (name.length < 2) {
+          e.preventDefault();
+          clientError.textContent = "Please enter your full name (at least 2 characters).";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          e.preventDefault();
+          clientError.textContent = "Please enter a valid email address.";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        if (pw.length < 6) {
+          e.preventDefault();
+          clientError.textContent = "Password must be at least 6 characters long.";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        if (pw !== cpw) {
+          e.preventDefault();
+          clientError.textContent = "Passwords do not match.";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        clientError.classList.add("hidden");
+      });
+    })();
+  </script>
+</body>
+</html>

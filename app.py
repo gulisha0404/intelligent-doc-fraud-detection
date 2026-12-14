@@ -12,13 +12,25 @@ Routes:
 from __future__ import annotations
 
 import os
+import re
+import secrets
 import uuid
-from typing import Any, Dict
+from functools import wraps
+from typing import Any, Dict, Optional
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
-from database.db import get_history, get_scan, init_db, save_scan
+from database.db import (
+    create_user,
+    get_history,
+    get_scan,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    save_scan,
+)
 from forensics.anomaly_scorer import compute_fraud_score, get_or_create_model
 from forensics.image_forensics import analyze_image_forensics
 from forensics.metadata_analyzer import analyze_metadata
@@ -31,9 +43,30 @@ OUTPUT_DIR = os.path.join(BASE_DIR, "static", "outputs")
 SAMPLES_DIR = os.path.join(BASE_DIR, "static", "samples")
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 MB upload limit
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+def login_required(view_func):
+    """Protect HTML routes (redirect to /login) and JSON API routes (401 JSON)."""
+
+    @wraps(view_func)
+    def wrapped(*args, **kwargs):
+        user_id = session.get("user_id")
+        user = get_user_by_id(user_id) if user_id else None
+        if user is None:
+            session.clear()
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Authentication required"}), 401
+            return redirect(url_for("login"))
+        return view_func(*args, **kwargs)
+
+    return wrapped
 
 
 def _ensure_directories() -> None:
@@ -44,7 +77,10 @@ def _ensure_directories() -> None:
 
 
 def _run_full_pipeline(
-    file_path: str, display_filename: str, requested_doc_type: str
+    file_path: str,
+    display_filename: str,
+    requested_doc_type: str,
+    user_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Execute Image Forensics, Metadata, OCR, ML Scoring, and persist to SQLite."""
     run_id = uuid.uuid4().hex[:12]
@@ -105,18 +141,129 @@ def _run_full_pipeline(
         annotated_image_path=report["images"]["annotated"],
         ela_image_path=report["images"]["ela"],
         report=report,
+        user_id=user_id,
     )
     report["scan_id"] = scan_id
     return report
 
 
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    """Render login page and authenticate existing users."""
+    _ensure_directories()
+    if session.get("user_id") and get_user_by_id(session["user_id"]):
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        password = request.form.get("password") or ""
+
+        if not email or not password:
+            return render_template(
+                "login.html",
+                error="Please enter both your email address and password.",
+                email=email,
+            ), 400
+
+        user = get_user_by_email(email)
+        if user is None or not check_password_hash(user["password_hash"], password):
+            return render_template(
+                "login.html",
+                error="Invalid email or password. Please try again.",
+                email=email,
+            ), 401
+
+        session["user_id"] = user["id"]
+        session["user_name"] = user["full_name"]
+        session["user_email"] = user["email"]
+        return redirect(url_for("index"))
+
+    return render_template("login.html")
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    """Render signup page and register a new user account."""
+    _ensure_directories()
+    if session.get("user_id") and get_user_by_id(session["user_id"]):
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        full_name = (request.form.get("full_name") or "").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        password = request.form.get("password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
+
+        if len(full_name) < 2:
+            return render_template(
+                "signup.html",
+                error="Please enter your full name (at least 2 characters).",
+                full_name=full_name,
+                email=email,
+            ), 400
+
+        if not EMAIL_REGEX.match(email):
+            return render_template(
+                "signup.html",
+                error="Please enter a valid email address.",
+                full_name=full_name,
+                email=email,
+            ), 400
+
+        if len(password) < 6:
+            return render_template(
+                "signup.html",
+                error="Password must be at least 6 characters long.",
+                full_name=full_name,
+                email=email,
+            ), 400
+
+        if password != confirm_password:
+            return render_template(
+                "signup.html",
+                error="Passwords do not match.",
+                full_name=full_name,
+                email=email,
+            ), 400
+
+        if get_user_by_email(email) is not None:
+            return render_template(
+                "signup.html",
+                error="An account with this email already exists. Please log in.",
+                full_name=full_name,
+                email=email,
+            ), 409
+
+        password_hash = generate_password_hash(password)
+        user_id = create_user(full_name, email, password_hash)
+        session["user_id"] = user_id
+        session["user_name"] = full_name
+        session["user_email"] = email
+        return redirect(url_for("index"))
+
+    return render_template("signup.html")
+
+
+@app.route("/logout", methods=["GET", "POST"])
+def logout():
+    """Clear the user session and redirect to /login."""
+    session.clear()
+    return redirect(url_for("login"))
+
+
 @app.route("/")
+@login_required
 def index():
     """Render the main Forensic Dashboard."""
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        user_name=session.get("user_name", "User"),
+        user_email=session.get("user_email", ""),
+    )
 
 
 @app.route("/api/analyze", methods=["POST"])
+@login_required
 def api_analyze():
     """Analyze an uploaded JPG, PNG, or PDF document."""
     _ensure_directories()
@@ -143,13 +290,16 @@ def api_analyze():
     file.save(saved_path)
 
     try:
-        report = _run_full_pipeline(saved_path, original_name, doc_type)
+        report = _run_full_pipeline(
+            saved_path, original_name, doc_type, user_id=session.get("user_id")
+        )
         return jsonify(report), 200
     except Exception as exc:
         return jsonify({"error": f"Forensic analysis failed: {exc}"}), 500
 
 
 @app.route("/api/demo/<sample_type>", methods=["POST"])
+@login_required
 def api_demo(sample_type: str):
     """Generate and analyze a synthetic demo document ('authentic' or 'tampered')."""
     _ensure_directories()
@@ -161,24 +311,30 @@ def api_demo(sample_type: str):
     display_name = os.path.basename(sample_path)
 
     try:
-        report = _run_full_pipeline(sample_path, display_name, "invoice")
+        report = _run_full_pipeline(
+            sample_path, display_name, "invoice", user_id=session.get("user_id")
+        )
         return jsonify(report), 200
     except Exception as exc:
         return jsonify({"error": f"Demo analysis failed: {exc}"}), 500
 
 
 @app.route("/api/history", methods=["GET"])
+@login_required
 def api_history():
-    """Return scan history ordered newest-first."""
+    """Return scan history ordered newest-first for the current user."""
     _ensure_directories()
-    return jsonify({"history": get_history(limit=50)}), 200
+    return jsonify(
+        {"history": get_history(limit=50, user_id=session.get("user_id"))}
+    ), 200
 
 
 @app.route("/api/report/<int:scan_id>", methods=["GET"])
+@login_required
 def api_report(scan_id: int):
     """Return full forensic report as JSON or printable HTML view."""
     _ensure_directories()
-    record = get_scan(scan_id)
+    record = get_scan(scan_id, user_id=session.get("user_id"))
     if record is None:
         return jsonify({"error": "Scan report not found."}), 404
 

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log In — Intelligent Document Fraud Detection System</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body class="auth-body">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">DF</div>
+        <div>
+          <h1>Intelligent Document Fraud Detection System</h1>
+          <p class="subtitle">OCR Cross-Field Verification &bull; ELA &amp; Noise Forensics &bull; ML Anomaly Scoring</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle Dark/Light Theme">
+          <span id="themeIcon">&#9788;</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <div class="card auth-card">
+      <div class="auth-header">
+        <h2>Sign in to IntelliDoc</h2>
+        <p class="muted">Access your forensic workspace, scan history, and verification reports.</p>
+      </div>
+
+      {% if error %}
+      <div class="auth-alert auth-alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+      {% if success %}
+      <div class="auth-alert auth-alert-success" role="status">{{ success }}</div>
+      {% endif %}
+      <div id="clientError" class="auth-alert auth-alert-error hidden" role="alert"></div>
+
+      <form id="loginForm" method="POST" action="/login" class="auth-form" novalidate>
+        <div class="form-group">
+          <label class="field-label" for="emailInput">Email Address</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </span>
+            <input
+              id="emailInput"
+              name="email"
+              type="email"
+              class="text-input"
+              placeholder="you@organization.com"
+              value="{{ email or '' }}"
+              required
+              autocomplete="email"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="passwordInput">Password</label>
+          <div class="input-with-icon">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input
+              id="passwordInput"
+              name="password"
+              type="password"
+              class="text-input has-toggle"
+              placeholder="Enter your password"
+              required
+              autocomplete="current-password"
+            />
+            <button type="button" class="pw-toggle" data-target="passwordInput" aria-label="Show password">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">Sign In</button>
+      </form>
+
+      <div class="demo-fill-row">
+        <button id="useDemoBtn" type="button" class="btn btn-secondary btn-sm">
+          Use Demo Account
+        </button>
+        <span class="muted">demo@intellidoc.ai</span>
+      </div>
+
+      <p class="auth-footer">
+        Don't have an account? <a href="/signup" class="link-text">Sign up</a>
+      </p>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const htmlEl = document.documentElement;
+      const toggle = document.getElementById("themeToggle");
+      const icon = document.getElementById("themeIcon");
+      const label = document.getElementById("themeLabel");
+
+      function applyTheme(theme) {
+        htmlEl.setAttribute("data-theme", theme);
+        localStorage.setItem("df_theme", theme);
+        icon.innerHTML = theme === "dark" ? "&#9788;" : "&#9790;";
+        label.textContent = theme === "dark" ? "Light" : "Dark";
+      }
+      applyTheme(localStorage.getItem("df_theme") || "dark");
+      toggle.addEventListener("click", () => {
+        applyTheme(htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+
+      document.querySelectorAll(".pw-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const input = document.getElementById(btn.dataset.target);
+          const isPw = input.type === "password";
+          input.type = isPw ? "text" : "password";
+          btn.textContent = isPw ? "Hide" : "Show";
+        });
+      });
+
+      const emailInput = document.getElementById("emailInput");
+      const pwInput = document.getElementById("passwordInput");
+      const clientError = document.getElementById("clientError");
+
+      document.getElementById("useDemoBtn").addEventListener("click", () => {
+        emailInput.value = "demo@intellidoc.ai";
+        pwInput.value = "Demo@123";
+        clientError.classList.add("hidden");
+      });
+
+      document.getElementById("loginForm").addEventListener("submit", (e) => {
+        const email = emailInput.value.trim();
+        const pw = pwInput.value;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          e.preventDefault();
+          clientError.textContent = "Please enter a valid email address.";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        if (!pw) {
+          e.preventDefault();
+          clientError.textContent = "Please enter your password.";
+          clientError.classList.remove("hidden");
+          return;
+        }
+        clientError.classList.add("hidden");
+      });
+    })();
+  </script>
+</body>
+</html>

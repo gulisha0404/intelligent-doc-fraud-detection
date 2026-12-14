@@ -23,10 +23,15 @@
           <button class="nav-tab active" data-tab="analyze" type="button">Analyze Document</button>
           <button class="nav-tab" data-tab="history" type="button">Scan History</button>
         </nav>
+        <div class="user-pill" title="{{ user_email }}">
+          <span class="user-avatar">{{ (user_name or 'U')[:1] | upper }}</span>
+          <span class="user-name">{{ user_name or 'User' }}</span>
+        </div>
         <button id="themeToggle" class="btn btn-ghost" type="button" title="Toggle Dark/Light Theme">
           <span id="themeIcon">&#9788;</span>
           <span id="themeLabel">Light</span>
         </button>
+        <a href="/logout" class="btn btn-secondary">Logout</a>
       </div>
     </div>
   </header>
